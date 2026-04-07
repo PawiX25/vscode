@@ -101,6 +101,8 @@ import { IMcpGalleryManifestService } from '../../platform/mcp/common/mcpGallery
 import { McpGalleryManifestIPCService } from '../../platform/mcp/common/mcpGalleryManifestServiceIpc.js';
 import { SANDBOX_HELPER_CHANNEL_NAME, SandboxHelperChannel } from '../../platform/sandbox/common/sandboxHelperIpc.js';
 import { SandboxHelperService } from '../../platform/sandbox/node/sandboxHelper.js';
+import { IServerStorageMainService, ServerStorageMainService } from './storageMainService.js';
+import { ServerStorageDatabaseChannel } from './serverStorageIpc.js';
 
 const eventPrefix = 'monacoworkbench';
 
@@ -218,6 +220,7 @@ export async function setupServerServices(connectionToken: ServerConnectionToken
 	services.set(INativeServerExtensionManagementService, new SyncDescriptor(ExtensionManagementService));
 	services.set(INativeMcpDiscoveryHelperService, new SyncDescriptor(NativeMcpDiscoveryHelperService));
 	services.set(IMcpGatewayService, new SyncDescriptor(McpGatewayService));
+	services.set(IServerStorageMainService, new SyncDescriptor(ServerStorageMainService));
 
 	const instantiationService: IInstantiationService = new InstantiationService(services);
 	services.set(ILanguagePackService, instantiationService.createInstance(NativeLanguagePackService));
@@ -286,6 +289,11 @@ export async function setupServerServices(connectionToken: ServerConnectionToken
 		socketServer.registerChannel('extensions', channel);
 
 		socketServer.registerChannel('mcpManagement', new McpManagementChannel(mcpManagementService, (ctx: RemoteAgentConnectionContext) => getUriTransformer(ctx.remoteAuthority)));
+
+		// Storage channel for remote storage persistence
+		const serverStorageMainService = accessor.get(IServerStorageMainService);
+		const storageChannel = disposables.add(new ServerStorageDatabaseChannel(logService, serverStorageMainService));
+		socketServer.registerChannel('storage', storageChannel);
 
 		// clean up extensions folder
 		remoteExtensionsScanner.whenExtensionsReady().then(() => extensionManagementService.cleanUp());
